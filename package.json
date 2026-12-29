@@ -1,0 +1,11 @@
+{
+  "name": "bidcraft-demo-recorder",
+  "private": true,
+  "scripts": {
+    "record": "node scripts/record.js",
+    "render": "node scripts/render.js"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

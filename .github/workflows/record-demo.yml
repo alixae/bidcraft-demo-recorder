@@ -1,0 +1,36 @@
+name: Record BidCraft Demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Record demo
+        run: npm run record
+        env:
+          DEMO_URL: https://bidcraft-pro-demo.vercel.app
+      - name: Render MP4
+        run: npm run render
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bidcraft-demo-mp4
+          path: artifacts/demo.mp4
+          retention-days: 30
