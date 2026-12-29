@@ -11,9 +11,10 @@ jobs:
         run: |
           set -e
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq /tmp/openscreen.deb
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
           echo "openscreen path: $(which openscreen)"
+          openscreen help 2>&1 | head -5
       - name: Test MCP createProject
         run: |
           set +e
@@ -23,8 +24,8 @@ jobs:
           timeout 120 bash -c 'openscreen mcp < /tmp/reqs.jsonl' > /tmp/mcp.out 2>&1
           echo "exit code: $?"
           echo "=== lines with error ==="
-          grep -in 'error\|fail\|exception' /tmp/mcp.out | head -40
+          grep -in 'error\|fail\|exception\|cannot\|unable' /tmp/mcp.out | head -40
           echo "=== tail ==="
-          tail -20 /tmp/mcp.out
+          tail -25 /tmp/mcp.out
           echo "=== project files ==="
           find / -name '*.openscreen' 2>/dev/null | head
