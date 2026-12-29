@@ -1,0 +1,31 @@
+name: Test OpenScreen MCP cloud
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenScreen Linux
+        run: |
+          set -e
+          wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq /tmp/openscreen.deb
+          echo "openscreen path: $(which openscreen)"
+          openscreen help 2>&1 | head -40
+      - name: Test MCP server and project export
+        run: |
+          set -e
+          # generate a tiny source video
+          ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 -pix_fmt yuv420p /tmp/test.mp4 2>/dev/null
+          echo "source video:"; ls -l /tmp/test.mp4
+          # Send MCP JSON-RPC requests
+          cat > /tmp/reqs.jsonl <<'EOF'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"createProject","arguments":{"videoPath":"/tmp/test.mp4","title":"Cloud Test"}}}
+EOF
+          echo "=== MCP responses ==="
+          timeout 60 bash -c 'openscreen mcp < /tmp/reqs.jsonl' 2>&1 | head -80
