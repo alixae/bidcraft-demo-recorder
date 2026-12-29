@@ -4,5 +4,49 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - run: echo hello
+      - uses: actions/checkout@v4
+      - name: Install OpenScreen Linux
+        run: |
+          set -e
+          wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq /tmp/openscreen.deb
+          echo "openscreen path: $(which openscreen)"
+          openscreen help 2>&1 | head -40
+      - name: Test MCP server and project export
+        run: |
+          set -e
+          ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 -pix_fmt yuv420p /tmp/test.mp4 2>/dev/null
+          echo "source video:"; ls -l /tmp/test.mp4
+          cat > /tmp/reqs.jsonl <<'EOF'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"createProject","arguments":{"videoPath":"/tmp/test.mp4","title":"Cloud Test"}}}
+EOF
+          echo "=== MCP responses ==="
+          timeout 60 bash -c 'openscreen mcp < /tmp/reqs.jsonl' 2>&1 | head -120
+      - name: Test headless capture script
+        run: |
+          set -e
+          cd /tmp
+          mkdir -p oskill/scripts
+          curl -sSL https://raw.githubusercontent.com/getopenscreen/openscreen/main/plugin/skills/openscreen-capture/scripts/capture.mjs -o /tmp/oskill/scripts/capture.mjs
+          curl -sSL https://raw.githubusercontent.com/getopenscreen/openscreen/main/plugin/skills/openscreen-capture/scripts/storyboard.example.mjs -o /tmp/oskill/scripts/storyboard.example.mjs
+          echo "=== storyboard example ==="
+          cat /tmp/oskill/scripts/storyboard.example.mjs
+          npm init -y >/dev/null 2>&1
+          npm install playwright >/dev/null 2>&1
+          npx playwright install chromium >/dev/null 2>&1
+          cat > /tmp/storyboard.mjs <<'EOF'
+export const url = 'https://example.com';
+export const viewport = { width: 1280, height: 720 };
+export function prepare() {}
+export async function run(s) {
+  await s.wait(1000);
+}
+EOF
+          echo "=== run capture ==="
+          timeout 120 node /tmp/oskill/scripts/capture.mjs /tmp/storyboard.mjs /tmp/headless.mp4 2>&1 | tail -40
+          ls -l /tmp/headless.mp4 2>/dev/null || true
