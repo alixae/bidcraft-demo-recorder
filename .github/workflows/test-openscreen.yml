@@ -7,17 +7,35 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenScreen Linux
+      - name: Install OpenScreen Linux and capture tools
         run: |
           set -e
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update
           sudo apt-get install -y /tmp/openscreen.deb
-          echo "--- which ---"
+          echo "--- installed ---"
           which openscreen || true
           ls -l /usr/bin/openscreen /opt/Openscreen/openscreen 2>/dev/null || true
+          echo "--- display tools ---"
+          which Xvfb xdotool xwd scrot import ffmpeg 2>/dev/null || true
+          echo "--- display ---"
+          echo "DISPLAY=$DISPLAY"
+          ls /tmp/.X11-unix 2>/dev/null || true
       - name: Check help
         run: |
-          openscreen help 2>&1 | head -60 || true
-          echo "=== mcp help ==="
+          echo "=== openscreen help ==="
+          openscreen help 2>&1 | head -80 || true
+          echo "=== openscreen mcp help ==="
           openscreen mcp --help 2>&1 | head -40 || true
+      - name: Try MCP tools list
+        run: |
+          echo "=== try starting mcp and listing tools ==="
+          timeout 25 openscreen mcp 2>&1 | head -40 || true
+      - name: Try GUI under Xvfb
+        run: |
+          (Xvfb :99 -screen 0 1920x1080x24 > /tmp/xvfb.log 2>&1 &)
+          sleep 2
+          export DISPLAY=:99
+          timeout 20 openscreen > /tmp/gui.log 2>&1 || true
+          echo "=== gui log ==="
+          head -60 /tmp/gui.log || true
