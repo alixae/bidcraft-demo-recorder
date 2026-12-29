@@ -1,0 +1,23 @@
+name: Test OpenScreen cloud support
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenScreen Linux
+        run: |
+          set -e
+          wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
+          sudo apt-get update
+          sudo apt-get install -y /tmp/openscreen.deb
+          echo "--- which ---"
+          which openscreen || true
+          ls -l /usr/bin/openscreen /opt/Openscreen/openscreen 2>/dev/null || true
+      - name: Check help
+        run: |
+          openscreen help 2>&1 | head -60 || true
+          echo "=== mcp help ==="
+          openscreen mcp --help 2>&1 | head -40 || true
