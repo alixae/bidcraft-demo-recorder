@@ -7,25 +7,29 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenScreen Linux
+      - name: Install OpenScreen Linux and Xvfb
         run: |
           set -e
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update -qq >/dev/null 2>&1
-          sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
-          echo "openscreen path: $(which openscreen)"
-          openscreen help 2>&1 | head -5
-      - name: Test MCP createProject
+          sudo apt-get install -y -qq /tmp/openscreen.deb xvfb ffmpeg >/dev/null 2>&1
+          echo "openscreen: $(which openscreen)"
+          echo "Xvfb: $(which Xvfb)"
+          echo "ffmpeg: $(which ffmpeg)"
+      - name: Test MCP under Xvfb
         run: |
           set +e
+          (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb.log 2>&1 &)
+          sleep 2
+          export DISPLAY=:99
           ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 -pix_fmt yuv420p /tmp/test.mp4 2>/dev/null
           echo "source video:"; ls -l /tmp/test.mp4
           echo 'eyJqc29ucnBjIjoiMi4wIiwiaWQiOjEsIm1ldGhvZCI6ImluaXRpYWxpemUiLCJwYXJhbXMiOnsicHJvdG9jb2xWZXJzaW9uIjoiMjAyNC0xMS0wNSIsImNhcGFiaWxpdGllcyI6e30sImNsaWVudEluZm8iOnsibmFtZSI6InRlc3QiLCJ2ZXJzaW9uIjoiMS4wIn19fQp7Impzb25ycGMiOiIyLjAiLCJpZCI6MiwibWV0aG9kIjoidG9vbHMvbGlzdCIsInBhcmFtcyI6e319CnsianNvbnJwYyI6IjIuMCIsImlkIjozLCJtZXRob2QiOiJ0b29scy9jYWxsIiwicGFyYW1zIjp7Im5hbWUiOiJjcmVhdGVQcm9qZWN0IiwiYXJndW1lbnRzIjp7InZpZGVvUGF0aCI6Ii90bXAvdGVzdC5tcDQiLCJ0aXRsZSI6IkNsb3VkIFRlc3QifX19Cg==' | base64 -d > /tmp/reqs.jsonl
           timeout 120 bash -c 'openscreen mcp < /tmp/reqs.jsonl' > /tmp/mcp.out 2>&1
           echo "exit code: $?"
           echo "=== lines with error ==="
-          grep -in 'error\|fail\|exception\|cannot\|unable' /tmp/mcp.out | head -40
+          grep -in 'error\|fail\|exception\|cannot\|unable\|Missing X' /tmp/mcp.out | head -40
           echo "=== tail ==="
-          tail -25 /tmp/mcp.out
+          tail -20 /tmp/mcp.out
           echo "=== project files ==="
           find / -name '*.openscreen' 2>/dev/null | head
