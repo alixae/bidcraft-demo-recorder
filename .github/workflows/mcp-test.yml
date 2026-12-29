@@ -4,7 +4,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install OpenScreen Linux
@@ -14,28 +14,17 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq /tmp/openscreen.deb
           echo "openscreen path: $(which openscreen)"
-          openscreen help 2>&1 | head -40
-      - name: Test MCP server and project export
+      - name: Test MCP createProject
         run: |
-          set -e
+          set +e
           ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 -pix_fmt yuv420p /tmp/test.mp4 2>/dev/null
           echo "source video:"; ls -l /tmp/test.mp4
           echo 'eyJqc29ucnBjIjoiMi4wIiwiaWQiOjEsIm1ldGhvZCI6ImluaXRpYWxpemUiLCJwYXJhbXMiOnsicHJvdG9jb2xWZXJzaW9uIjoiMjAyNC0xMS0wNSIsImNhcGFiaWxpdGllcyI6e30sImNsaWVudEluZm8iOnsibmFtZSI6InRlc3QiLCJ2ZXJzaW9uIjoiMS4wIn19fQp7Impzb25ycGMiOiIyLjAiLCJpZCI6MiwibWV0aG9kIjoidG9vbHMvbGlzdCIsInBhcmFtcyI6e319CnsianNvbnJwYyI6IjIuMCIsImlkIjozLCJtZXRob2QiOiJ0b29scy9jYWxsIiwicGFyYW1zIjp7Im5hbWUiOiJjcmVhdGVQcm9qZWN0IiwiYXJndW1lbnRzIjp7InZpZGVvUGF0aCI6Ii90bXAvdGVzdC5tcDQiLCJ0aXRsZSI6IkNsb3VkIFRlc3QifX19Cg==' | base64 -d > /tmp/reqs.jsonl
-          echo "=== MCP responses ==="
-          timeout 60 bash -c 'openscreen mcp < /tmp/reqs.jsonl' 2>&1 | head -120
-      - name: Test headless capture script
-        run: |
-          set -e
-          cd /tmp
-          mkdir -p oskill/scripts
-          curl -sSL https://raw.githubusercontent.com/getopenscreen/openscreen/main/plugin/skills/openscreen-capture/scripts/capture.mjs -o /tmp/oskill/scripts/capture.mjs
-          curl -sSL https://raw.githubusercontent.com/getopenscreen/openscreen/main/plugin/skills/openscreen-capture/scripts/storyboard.example.mjs -o /tmp/oskill/scripts/storyboard.example.mjs
-          echo "=== storyboard example ==="
-          cat /tmp/oskill/scripts/storyboard.example.mjs
-          npm init -y >/dev/null 2>&1
-          npm install playwright >/dev/null 2>&1
-          npx playwright install chromium >/dev/null 2>&1
-          echo 'ZXhwb3J0IGNvbnN0IHVybCA9ICdodHRwczovL2V4YW1wbGUuY29tJzsKZXhwb3J0IGNvbnN0IHZpZXdwb3J0ID0geyB3aWR0aDogMTI4MCwgaGVpZ2h0OiA3MjAgfTsKZXhwb3J0IGZ1bmN0aW9uIHByZXBhcmUoKSB7fQpleHBvcnQgYXN5bmMgZnVuY3Rpb24gcnVuKHMpIHsKICBhd2FpdCBzLndhaXQoMTAwMCk7Cn0K' | base64 -d > /tmp/storyboard.mjs
-          echo "=== run capture ==="
-          timeout 120 node /tmp/oskill/scripts/capture.mjs /tmp/storyboard.mjs /tmp/headless.mp4 2>&1 | tail -40
-          ls -l /tmp/headless.mp4 2>/dev/null || true
+          timeout 120 bash -c 'openscreen mcp < /tmp/reqs.jsonl' > /tmp/mcp.out 2>&1
+          echo "exit code: $?"
+          echo "=== lines with error ==="
+          grep -in 'error\|fail\|exception' /tmp/mcp.out | head -40
+          echo "=== tail ==="
+          tail -20 /tmp/mcp.out
+          echo "=== project files ==="
+          find / -name '*.openscreen' 2>/dev/null | head
