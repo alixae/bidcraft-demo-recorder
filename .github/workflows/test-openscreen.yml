@@ -7,35 +7,48 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenScreen Linux and capture tools
+      - name: Install OpenScreen Linux
         run: |
           set -e
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
-          sudo apt-get update
-          sudo apt-get install -y /tmp/openscreen.deb
-          echo "--- installed ---"
-          which openscreen || true
-          ls -l /usr/bin/openscreen /opt/Openscreen/openscreen 2>/dev/null || true
-          echo "--- display tools ---"
-          which Xvfb xdotool xwd scrot import ffmpeg 2>/dev/null || true
-          echo "--- display ---"
-          echo "DISPLAY=$DISPLAY"
-          ls /tmp/.X11-unix 2>/dev/null || true
-      - name: Check help
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq /tmp/openscreen.deb
+          echo "openscreen path: $(which openscreen)"
+          openscreen help 2>&1 | head -40
+      - name: Test MCP server and project export
         run: |
-          echo "=== openscreen help ==="
-          openscreen help 2>&1 | head -80 || true
-          echo "=== openscreen mcp help ==="
-          openscreen mcp --help 2>&1 | head -40 || true
-      - name: Try MCP tools list
+          set -e
+          ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 -pix_fmt yuv420p /tmp/test.mp4 2>/dev/null
+          echo "source video:"; ls -l /tmp/test.mp4
+          cat > /tmp/reqs.jsonl <<'EOF'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"createProject","arguments":{"videoPath":"/tmp/test.mp4","title":"Cloud Test"}}}
+EOF
+          echo "=== MCP responses ==="
+          timeout 60 bash -c 'openscreen mcp < /tmp/reqs.jsonl' 2>&1 | head -120
+      - name: Test headless capture script
         run: |
-          echo "=== try starting mcp and listing tools ==="
-          timeout 25 openscreen mcp 2>&1 | head -40 || true
-      - name: Try GUI under Xvfb
-        run: |
-          (Xvfb :99 -screen 0 1920x1080x24 > /tmp/xvfb.log 2>&1 &)
-          sleep 2
-          export DISPLAY=:99
-          timeout 20 openscreen > /tmp/gui.log 2>&1 || true
-          echo "=== gui log ==="
-          head -60 /tmp/gui.log || true
+          set -e
+          cd /tmp
+          # download capture script from OpenScreen repo
+          mkdir -p oskill/scripts
+          curl -sSL https://raw.githubusercontent.com/getopenscreen/openscreen/main/plugin/skills/openscreen-capture/scripts/capture.mjs -o /tmp/oskill/scripts/capture.mjs
+          curl -sSL https://raw.githubusercontent.com/getopenscreen/openscreen/main/plugin/skills/openscreen-capture/scripts/storyboard.example.mjs -o /tmp/oskill/scripts/storyboard.example.mjs
+          cat /tmp/oskill/scripts/storyboard.example.mjs
+          # install playwright + chromium
+          npm init -y >/dev/null 2>&1
+          npm install playwright >/dev/null 2>&1
+          npx playwright install chromium >/dev/null 2>&1
+          # create a minimal storyboard
+          cat > /tmp/storyboard.mjs <<'EOF'
+export const url = 'https://example.com';
+export const viewport = { width: 1280, height: 720 };
+export function prepare() {}
+export async function run(s) {
+  await s.wait(1000);
+}
+EOF
+          echo "=== run capture ==="
+          timeout 120 node /tmp/oskill/scripts/capture.mjs /tmp/storyboard.mjs /tmp/headless.mp4 2>&1 | tail -40
+          ls -l /tmp/headless.mp4 2>/dev/null || true
