@@ -7,6 +7,13 @@ const OUT_DIR = path.join(process.cwd(), 'artifacts');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
 
+function fail(err) {
+  const text = err && err.stack ? err.stack : String(err);
+  console.error(text);
+  try { fs.writeFileSync(path.join(OUT_DIR, 'error.txt'), text); } catch (e) {}
+  process.exit(1);
+}
+
 (async () => {
   console.log('Starting browser');
   const browser = await chromium.launch({ headless: true });
@@ -25,12 +32,14 @@ const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
     await page.evaluate(() => window.bcCaptionHide());
   }
 
+  console.log('Intro');
   await page.goto(DEMO_URL, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1200);
   await page.evaluate(() => window.bcCaption('BidCraft Pro - AI Bid Intelligence & Risk Auditor'));
   await page.waitForTimeout(2200);
   await page.evaluate(() => window.bcCaptionHide());
 
+  console.log('Dashboard');
   await page.goto(DEMO_URL + '/dashboard', { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1200);
   await caption('Dashboard: live bid metrics, coverage and risk signals', 2200);
@@ -39,6 +48,7 @@ const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
   await page.evaluate(() => window.bcZoomReset());
   await page.waitForTimeout(800);
 
+  console.log('RFP');
   await page.goto(DEMO_URL + '/rfp', { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1200);
   await caption('RFP Analyzer: requirements, source references and filters', 2200);
@@ -55,16 +65,19 @@ const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
   }
   await page.waitForTimeout(1500);
 
+  console.log('ScopeGuard');
   await page.goto(DEMO_URL + '/scopeguard', { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1200);
   await caption('ScopeGuard: gaps, clarifications and RFI generation', 2200);
   await page.waitForTimeout(1500);
 
+  console.log('Estimator');
   await page.goto(DEMO_URL + '/estimator', { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1200);
   await caption('Cost Estimator: pricing, margins and unpriced BESS requirement', 2400);
   await page.waitForTimeout(1500);
 
+  console.log('Proposals');
   await page.goto(DEMO_URL + '/proposals', { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1200);
   await caption('Client Proposal: review and export to PDF', 2000);
@@ -89,6 +102,7 @@ const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
   await page.evaluate(() => window.bcZoomReset());
   await page.waitForTimeout(1200);
 
+  console.log('Outro');
   await page.evaluate(() => window.bcCaption('Fictional demo data only - no credentials or API keys'));
   await page.waitForTimeout(2500);
   await page.evaluate(() => window.bcCaptionHide());
@@ -96,7 +110,4 @@ const INJECT = fs.readFileSync(path.join(__dirname, 'inject.js'), 'utf8');
   await context.close();
   await browser.close();
   console.log('Recording complete');
-})().catch((err) => {
-  console.error(err && err.stack ? err.stack : err);
-  process.exit(1);
-});
+})().catch(fail);

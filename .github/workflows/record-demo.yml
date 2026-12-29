@@ -23,9 +23,12 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Record demo
-        run: npm run record
+        run: node scripts/record.js
         env:
           DEMO_URL: https://bidcraft-pro-demo.vercel.app
+      - name: Show recorder error if any
+        if: always()
+        run: if [ -f artifacts/error.txt ]; then echo '::error::Recorder failed'; cat artifacts/error.txt; fi
       - name: Render MP4
         run: npm run render
       - name: Upload MP4 artifact
