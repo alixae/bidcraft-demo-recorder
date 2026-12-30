@@ -7,19 +7,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenScreen Linux
+      - name: Install OpenScreen Linux and Xvfb
         run: |
           set -e
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update -qq >/dev/null 2>&1
-          sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
-      - name: Search installed files for annotation schema
+          sudo apt-get install -y -qq /tmp/openscreen.deb xvfb ffmpeg dbus-x11 >/dev/null 2>&1
+      - name: Run cloud MCP test (with dbus)
         run: |
           set +e
-          echo '--- dirs ---'
-          ls -la /opt 2>/dev/null
-          ls -la /usr/lib | grep -i open
-          echo '--- find openscreen app ---'
-          find / -path /proc -prune -o -name '*.js' -print 2>/dev/null | grep -i openscreen | head
-          echo '--- grep annotationRegions ---'
-          grep -rl 'annotationRegions' / 2>/dev/null | grep -v proc | head
+          (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb.log 2>&1 &)
+          sleep 2
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)"
+          python3 scripts/cloud_mcp_test.py
