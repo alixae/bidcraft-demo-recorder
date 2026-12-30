@@ -7,17 +7,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenScreen Linux and Xvfb
+      - name: Install OpenScreen Linux
         run: |
           set -e
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update -qq >/dev/null 2>&1
-          sudo apt-get install -y -qq /tmp/openscreen.deb xvfb ffmpeg dbus-x11 >/dev/null 2>&1
-      - name: Run cloud MCP test (with dbus)
+          sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
+      - name: Find schema in installed files
         run: |
           set +e
-          (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb.log 2>&1 &)
-          sleep 2
-          export DISPLAY=:99
-          eval "$(dbus-launch --sh-syntax)"
-          python3 scripts/cloud_mcp_test.py
+          for d in /usr/lib /usr/share /opt /app; do
+            if [ -d "$d" ]; then
+              grep -rl 'trimRegions' "$d" 2>/dev/null | head -5
+            fi
+          done
