@@ -1,0 +1,31 @@
+name: Dump Project
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenScreen Linux
+        run: |
+          set -e
+          wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq /tmp/openscreen.deb xvfb ffmpeg dbus-x11 >/dev/null 2>&1
+      - name: Record and dump project
+        run: |
+          set +e
+          (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb.log 2>&1 &)
+          sleep 2
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)"
+          openscreen record --display 0 --duration 3 --project /tmp/recorded.openscreen --json
+          echo '--- EXPORT HELP ---'
+          openscreen export --help
+          echo '--- INFO HELP ---'
+          openscreen info --help
+          echo '--- PROJECT DUMP ---'
+          python3 scripts/dump_project.py /tmp/recorded.openscreen
