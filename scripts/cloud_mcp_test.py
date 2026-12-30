@@ -12,25 +12,29 @@ rec = subprocess.run(
     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120, text=True)
 print('record exit:', rec.returncode)
 
-# Show project info
-info = subprocess.run(['openscreen', 'info', '/tmp/recorded.openscreen', '--json'],
-                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-print('info exit:', info.returncode)
-print('INFO:', info.stdout[:4000])
-
-# Search for project files
+# find openscreen files
 pf = []
 for base in ('/tmp', '/home', '/root'):
     pf += glob.glob(base + '/**/*.openscreen', recursive=True)
 print('project files:', pf)
 
-# Print recorded project JSON keys
-try:
-    d = json.load(open('/tmp/recorded.openscreen'))
-    print('top keys:', list(d.keys()))
-    print('media:', d.get('media'))
-    print('editor keys:', list(d.get('editor', {}).keys()))
-    print('full project:')
-    print(json.dumps(d, indent=2)[:8000])
-except Exception as e:
-    print('json load error:', e)
+# MCP listProjects
+init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+       "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                  "clientInfo": {"name": "test", "version": "1.0"}}}
+listp = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+         "params": {"name": "listProjects", "arguments": {}}}
+with open('/tmp/reqs_lp.jsonl', 'w') as f:
+    f.write(json.dumps(init)+'\n')
+    f.write(json.dumps(listp)+'\n')
+with open('/tmp/reqs_lp.jsonl', 'rb') as stdin, open('/tmp/mcp_lp.out', 'w') as stdout:
+    proc = subprocess.run(['openscreen', 'mcp'], stdin=stdin, stdout=stdout,
+                         stderr=subprocess.STDOUT, timeout=60)
+print('mcp exit:', proc.returncode)
+for line in open('/tmp/mcp_lp.out'):
+    try:
+        o = json.loads(line)
+    except Exception:
+        continue
+    if o.get('id') == 2:
+        print('listProjects result:', json.dumps(o)[:4000])
