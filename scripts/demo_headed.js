@@ -37,18 +37,14 @@ function fail(err) {
   async function caption(text, ms) {
     ms = ms || 1800;
     mark(text, ms);
-    await page.evaluate((t) => window.bcCaption(t), text);
     await page.waitForTimeout(ms);
-    await page.evaluate(() => window.bcCaptionHide());
   }
 
   console.log('Intro');
   await page.goto(DEMO_URL, { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(1200);
-  await page.evaluate(() => window.bcCaption('BidCraft Pro - AI Bid Intelligence & Risk Auditor'));
   mark('BidCraft Pro - AI Bid Intelligence & Risk Auditor', 2200);
   await page.waitForTimeout(2200);
-  await page.evaluate(() => window.bcCaptionHide());
 
   console.log('Dashboard');
   await page.goto(DEMO_URL + '/dashboard', { waitUntil: 'networkidle', timeout: 60000 });
@@ -114,10 +110,8 @@ function fail(err) {
   await page.waitForTimeout(1200);
 
   console.log('Outro');
-  await page.evaluate(() => window.bcCaption('Fictional demo data only - no credentials or API keys'));
   mark('Fictional demo data only - no credentials or API keys', 2500);
   await page.waitForTimeout(2500);
-  await page.evaluate(() => window.bcCaptionHide());
 
   fs.writeFileSync('/tmp/demo_timeline.json', JSON.stringify(TIMELINE));
   await context.close();
