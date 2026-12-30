@@ -1,10 +1,8 @@
 p='/opt/Openscreen/resources/app.asar'
 b=open(p,'rb').read()
-needle=b'zoomRegions'
-i=b.find(needle)
-while i!=-1:
-    print('INDEX',i)
-    print(repr(b[max(0,i-200):i+300]))
-    print('---')
-    i=b.find(needle,i+1)
-    if i>2000000: break
+for needle in [b'focusMode', b'zoomRegions', b'cameraFullscreenRegions']:
+    i=b.find(needle)
+    print('NEEDLE',needle,'FIRST',i)
+    if i!=-1:
+        print(repr(b[max(0,i-500):i+500]))
+        print('===')
