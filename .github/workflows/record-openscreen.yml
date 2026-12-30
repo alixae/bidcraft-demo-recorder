@@ -67,6 +67,7 @@ jobs:
           set -e
           python3 scripts/verify_mp4.py
       - name: Upload artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bidcraft-openscreen-demo
