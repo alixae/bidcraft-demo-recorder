@@ -44,8 +44,6 @@ jobs:
       - name: Edit project
         run: |
           set -e
-          export DISPLAY=:99
-          eval "$(dbus-launch --sh-syntax)" 2>/dev/null || true
           python3 scripts/edit_project.py /tmp/demo.openscreen /tmp/demo_timeline.json /tmp/demo_edited.openscreen
       - name: Pack project
         run: |
@@ -61,18 +59,7 @@ jobs:
       - name: Verify MP4
         run: |
           set -e
-          python3 - <<'PY'
-import json,subprocess
-out=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,r_frame_rate','-show_entries','format=duration','-of','json','/tmp/demo.mp4'])
-d=json.loads(out)
-s=d['streams'][0]
-print('width',s['width'])
-print('height',s['height'])
-print('fps',s['r_frame_rate'])
-print('duration',d['format']['duration'])
-assert s['width']==1920 and s['height']==1080
-assert s['r_frame_rate'] in ('30/1','30000/1001')
-PY
+          python3 scripts/verify_mp4.py
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
