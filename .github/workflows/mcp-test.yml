@@ -13,8 +13,18 @@ jobs:
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update -qq >/dev/null 2>&1
           sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
-      - name: Locate openscreen app
+      - name: Search project schema in app.asar
         run: |
-          ls -la /opt 2>/dev/null || true
-          find /opt -maxdepth 3 -type f -name '*.js' 2>/dev/null | head -20
-          dpkg -L openscreen 2>/dev/null | head -40
+          set +e
+          python3 - <<'PY'
+import re
+p='/opt/Openscreen/resources/app.asar'
+b=open(p,'rb').read()
+for key in [b'trimRegions', b'zoomRegions', b'annotationRegions', b'speedRegions']:
+    i=b.find(key)
+    print(key, i)
+    if i!=-1:
+        s=max(0,i-200); e=min(len(b),i+500)
+        print(repr(b[s:e]))
+        print('---')
+PY
