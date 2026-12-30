@@ -4,7 +4,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Install OpenScreen Linux
@@ -13,11 +13,8 @@ jobs:
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update -qq >/dev/null 2>&1
           sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
-      - name: Find schema in installed files
+      - name: Locate openscreen app
         run: |
-          set +e
-          for d in /usr/lib /usr/share /opt /app; do
-            if [ -d "$d" ]; then
-              grep -rl 'trimRegions' "$d" 2>/dev/null | head -5
-            fi
-          done
+          ls -la /opt 2>/dev/null || true
+          find /opt -maxdepth 3 -type f -name '*.js' 2>/dev/null | head -20
+          dpkg -L openscreen 2>/dev/null | head -40
