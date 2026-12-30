@@ -48,13 +48,19 @@ jobs:
       - name: Pack project
         run: |
           set -e
+          (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb2.log 2>&1 &)
+          sleep 2
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)"
           openscreen pack /tmp/demo_edited.openscreen --out /tmp/packed
           ls -la /tmp/packed
       - name: Export MP4
         run: |
           set -e
+          (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb3.log 2>&1 &)
+          sleep 2
           export DISPLAY=:99
-          eval "$(dbus-launch --sh-syntax)" 2>/dev/null || true
+          eval "$(dbus-launch --sh-syntax)"
           openscreen export /tmp/packed/*.openscreen -o /tmp/demo.mp4 --format mp4 --quality good --fps 30 --auto-zoom --json
       - name: Verify MP4
         run: |
