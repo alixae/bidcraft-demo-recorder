@@ -11,18 +11,21 @@ editor=project.setdefault('editor',{})
 editor['autoZoomEnabled']=True
 editor['exportQuality']='good'
 editor['exportFormat']='mp4'
+editor['padding']=0
+editor['borderRadius']=0
+editor['shadowIntensity']=0
+editor['backgroundBlur']=0
+editor['motionBlurAmount']=0
+editor['depthOfField']=False
 
-# Recording duration from media? Use 0 default offset.
 offset_ms=2000
 if os.path.exists(timeline_path):
     timeline=json.load(open(timeline_path))
 else:
     timeline=[]
 
-# Trim a little dead time at both ends.
 duration_ms=project.get('media',{}).get('durationMs')
 if not duration_ms:
-    # Try to infer from file? default 60000
     duration_ms=60000
 trim=[]
 if duration_ms > 4000:
@@ -30,8 +33,8 @@ if duration_ms > 4000:
     trim.append({'id':'trim-end','startMs':max(0,duration_ms-1800),'endMs':duration_ms})
 editor['trimRegions']=trim
 
-# Add OpenScreen text annotations as captions.
 annotations=[]
+zooms=[]
 for i,item in enumerate(timeline):
     start=max(0,item['startMs']+offset_ms)
     end=max(start+500,item['endMs']+offset_ms)
@@ -57,10 +60,20 @@ for i,item in enumerate(timeline):
         },
         'zIndex':100+i
     })
+    zooms.append({
+        'id':f'zoom-{i+1}',
+        'startMs':start+200,
+        'endMs':end,
+        'depth':3,
+        'focus':{'cx':0.5,'cy':0.5},
+        'focusMode':'auto'
+    })
 editor['annotationRegions']=annotations
+editor['zoomRegions']=zooms
 
 with open(out_path,'w') as f:
     json.dump(project,f,indent=2)
 print('Edited project:',out_path)
 print('Annotations:',len(annotations))
+print('Zooms:',len(zooms))
 print('Trims:',trim)
