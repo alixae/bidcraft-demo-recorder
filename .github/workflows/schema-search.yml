@@ -1,0 +1,30 @@
+name: Schema Search
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenScreen Linux
+        run: |
+          set -e
+          wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
+      - name: Search project schema in app.asar
+        run: |
+          set +e
+          python3 - <<'PY'
+import re
+p='/opt/Openscreen/resources/app.asar'
+b=open(p,'rb').read()
+for key in [b'trimRegions', b'zoomRegions', b'annotationRegions', b'speedRegions']:
+    i=b.find(key)
+    print(key, i)
+    if i!=-1:
+        s=max(0,i-300); e=min(len(b),i+800)
+        print(repr(b[s:e]))
+        print('---')
+PY
