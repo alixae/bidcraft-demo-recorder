@@ -1,5 +1,7 @@
 name: Schema Search
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 jobs:
   test:
@@ -17,7 +19,6 @@ jobs:
         run: |
           set +e
           python3 - <<'PY'
-import re
 p='/opt/Openscreen/resources/app.asar'
 b=open(p,'rb').read()
 for key in [b'trimRegions', b'zoomRegions', b'annotationRegions', b'speedRegions']:
