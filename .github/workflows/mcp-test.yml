@@ -12,16 +12,23 @@ jobs:
           set -e
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update -qq >/dev/null 2>&1
-          sudo apt-get install -y -qq /tmp/openscreen.deb xvfb ffmpeg >/dev/null 2>&1
-      - name: Check help and try no-sandbox
+          sudo apt-get install -y -qq /tmp/openscreen.deb xvfb ffmpeg dbus-x11 >/dev/null 2>&1
+      - name: Test createProject with dbus
         run: |
           set +e
-          echo '--- openscreen help ---'
-          openscreen --help
-          echo '--- mcp help ---'
-          openscreen mcp --help 2>&1 | head -40
-          echo '--- try no-sandbox ---'
           (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb.log 2>&1 &)
           sleep 2
           export DISPLAY=:99
-          printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}\n' | timeout 20 openscreen mcp --no-sandbox 2>&1 | head -20
+          eval "$(dbus-launch --sh-syntax)"
+          echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS"
+          ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 -pix_fmt yuv420p /tmp/test.mp4 2>/dev/null
+          python3 - <<'PY'
+import json
+reqs=[
+ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}},
+ {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"createProject","arguments":{"videoPath":"/tmp/test.mp4","title":"Cloud Test"}}}
+]
+with open('/tmp/reqs.jsonl','w') as f:
+    for r in reqs: f.write(json.dumps(r)+'\n')
+PY
+          # Indent heredoc content by using base64? Instead write via python above already unindented -> invalid YAML. Use base64 instead.
