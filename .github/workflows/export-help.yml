@@ -1,0 +1,18 @@
+name: Export Help
+on:
+  push:
+    branches: [main]
+jobs:
+  help:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenScreen
+        run: |
+          set -e
+          wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
+      - name: Export help
+        run: |
+          openscreen export --help || true
