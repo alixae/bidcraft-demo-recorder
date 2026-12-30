@@ -13,45 +13,15 @@ jobs:
           wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
           sudo apt-get update -qq >/dev/null 2>&1
           sudo apt-get install -y -qq /tmp/openscreen.deb xvfb ffmpeg >/dev/null 2>&1
-      - name: Print CLI help
-        run: |
-          openscreen --help
-          echo '--- record ---'
-          openscreen record --help || true
-          echo '--- export ---'
-          openscreen export --help || true
-      - name: Test MCP createProject and exportVideo
+          echo "openscreen: $(which openscreen)"
+      - name: Run cloud MCP test
         run: |
           set +e
           (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb.log 2>&1 &)
           sleep 2
           export DISPLAY=:99
-          ffmpeg -y -f lavfi -i testsrc=duration=3:size=1280x720:rate=30 -pix_fmt yuv420p /tmp/test.mp4 2>/dev/null
-          python3 - <<'PY'
-import json
-reqs=[
- {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}},
- {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}},
- {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"createProject","arguments":{"videoPath":"/tmp/test.mp4","title":"Cloud Test"}}}
-]
-with open('/tmp/reqs.jsonl','w') as f:
-    for r in reqs: f.write(json.dumps(r)+"\n")
-PY
-          timeout 120 bash -c 'openscreen mcp < /tmp/reqs.jsonl' > /tmp/mcp.out 2>&1
-          echo "exit code: $?"
-          echo '=== createProject result (id 3) ==='
-          python3 - <<'PY'
-import json
-for line in open('/tmp/mcp.out'):
-    try: o=json.loads(line)
-    except: continue
-    if o.get('id')==3:
-        print(json.dumps(o, indent=2)[:4000])
-    if o.get('id')==2:
-        for t in o.get('result',{}).get('tools',[]):
-            if t['name'] in ('exportVideo','createProject','record','startRecording'):
-                print('TOOL', t['name'])
-                print(json.dumps(t.get('inputSchema'), indent=2)[:3000])
-PY
-          echo '=== project files ==='
-          find / -name '*.openscreen' 2>/dev/null | head
+          python3 scripts/cloud_mcp_test.py
+          echo "===== MCP1 OUTPUT ====="
+          cat /tmp/mcp1.out
+          echo "===== MCP2 OUTPUT ====="
+          cat /tmp/mcp2.out 2>/dev/null
