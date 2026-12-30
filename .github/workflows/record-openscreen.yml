@@ -1,0 +1,82 @@
+name: Record OpenScreen Demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          set -e
+          sudo apt-get update -qq >/dev/null 2>&1
+          sudo apt-get install -y -qq xvfb ffmpeg dbus-x11 python3 >/dev/null 2>&1
+      - name: Install OpenScreen Linux
+        run: |
+          set -e
+          wget -q https://github.com/getopenscreen/openscreen/releases/download/v2.5.0/Openscreen-Linux-2.5.0.deb -O /tmp/openscreen.deb
+          sudo apt-get install -y -qq /tmp/openscreen.deb >/dev/null 2>&1
+      - name: Install Node and Playwright
+        run: |
+          set -e
+          npm init -y >/dev/null 2>&1
+          npm install playwright >/dev/null 2>&1
+          npx playwright install chromium >/dev/null 2>&1
+      - name: Record with OpenScreen
+        run: |
+          set +e
+          (Xvfb :99 -screen 0 1920x1080x24 >/tmp/xvfb.log 2>&1 &)
+          sleep 2
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)"
+          openscreen record --display 0 --duration 120 --project /tmp/demo.openscreen --json >/tmp/record.log 2>&1 &
+          REC_PID=$!
+          sleep 3
+          node scripts/demo_headed.js
+          sleep 2
+          kill -TERM $REC_PID 2>/dev/null
+          wait $REC_PID 2>/dev/null
+          echo '--- record tail ---'
+          tail -20 /tmp/record.log
+      - name: Edit project
+        run: |
+          set -e
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)" 2>/dev/null || true
+          python3 scripts/edit_project.py /tmp/demo.openscreen /tmp/demo_timeline.json /tmp/demo_edited.openscreen
+      - name: Pack project
+        run: |
+          set -e
+          openscreen pack /tmp/demo_edited.openscreen --out /tmp/packed
+          ls -la /tmp/packed
+      - name: Export MP4
+        run: |
+          set -e
+          export DISPLAY=:99
+          eval "$(dbus-launch --sh-syntax)" 2>/dev/null || true
+          openscreen export /tmp/packed/*.openscreen -o /tmp/demo.mp4 --format mp4 --quality good --fps 30 --auto-zoom --json
+      - name: Verify MP4
+        run: |
+          set -e
+          python3 - <<'PY'
+import json,subprocess
+out=subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height,r_frame_rate','-show_entries','format=duration','-of','json','/tmp/demo.mp4'])
+d=json.loads(out)
+s=d['streams'][0]
+print('width',s['width'])
+print('height',s['height'])
+print('fps',s['r_frame_rate'])
+print('duration',d['format']['duration'])
+assert s['width']==1920 and s['height']==1080
+assert s['r_frame_rate'] in ('30/1','30000/1001')
+PY
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bidcraft-openscreen-demo
+          path: |
+            /tmp/demo.mp4
+            /tmp/packed
